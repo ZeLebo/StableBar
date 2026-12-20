@@ -808,7 +808,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if !store.widgetScripts.inspectorOpen, barShare.window != nil { barShare.bringBack() } else { showCustomization() }
+        if !store.widgetScripts.inspectorOpen, barShare.window != nil {
+            barShare.bringBack()
+        } else {
+            StartupReopen.handle { [weak self] in self?.showCustomization() }
+        }
         return false
     }
 
