@@ -1871,6 +1871,21 @@
           },
           "description": "Menu bar items a menuBarItems widget leaves out of its row, and \"symbol\" to leave out its symbol."
         },
+        "columns": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "$ref": "#/definitions/reference"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Wrap a menuBarItems widget's row onto a new line after this many items, in menu bar order. Omit or null for one line."
+        },
         "tiles": {
           "type": [
             "array",

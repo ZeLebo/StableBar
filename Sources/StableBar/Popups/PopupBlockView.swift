@@ -510,8 +510,8 @@ struct PopupBlockView: View {
             }
         case let .appMenu(entries):
             AppMenuList(entries: entries, appearance: appearance, openSubmenu: context.openSubmenu, press: context.pressMenuItem)
-        case let .menuBarItems(items):
-            MenuBarItemsRow(items: items, appearance: appearance, openAnchor: context.menuBarItemAnchor, open: context.openMenuBarItem,
+        case let .menuBarItems(items, columns):
+            MenuBarItemsRow(items: items, columns: columns, appearance: appearance, openAnchor: context.menuBarItemAnchor, open: context.openMenuBarItem,
                             hover: context.hoverMenuBarItem, press: context.pressMenuItem, place: context.placeMenuBarItem)
         case let .essentials(kind, timeZone, weekNumbers):
             EssentialsDetails(kind: kind, timeZone: timeZone, weekNumbers: weekNumbers, style: inheritedStyle, fields: fields, context: context, appearance: appearance)

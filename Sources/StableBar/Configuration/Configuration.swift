@@ -506,7 +506,7 @@ enum WidgetContent: Equatable, Sendable {
     case appleMenu(click: AppleMenuClick)
     case controlCenter
     case stableBar
-    case menuBarItems(openOnHover: Bool, rightClickInMenuBar: Bool, shown: [MenuBarItemsEntry], hidden: [MenuBarItemsEntry])
+    case menuBarItems(openOnHover: Bool, rightClickInMenuBar: Bool, shown: [MenuBarItemsEntry], hidden: [MenuBarItemsEntry], columns: Int?)
     case quickToggles(tiles: [QuickTile])
     case clock(format: String)
     case text(String)
@@ -584,7 +584,7 @@ struct WidgetConfiguration: Decodable, Identifiable, Sendable {
     enum CodingKeys: String, CodingKey, CaseIterable {
         case id, role, position, type, icon, tooltip, onClick, open, menu, popup, popupName, style, format, text, command, interval
         case display, layout, hoverLayout, overlay, animation, workspace, events, environment, timeout, actions, enabled, provider, group, autoGroup, priority, overflow, rules, transition
-        case expandOnHover, displayMode, openOnHover, rightClickInMenuBar, shown, hidden, tiles, details, hideWhenIdle, timeZone, weekNumbers, click, background, popupBackground, tooltipBackground
+        case expandOnHover, displayMode, openOnHover, rightClickInMenuBar, shown, hidden, columns, tiles, details, hideWhenIdle, timeZone, weekNumbers, click, background, popupBackground, tooltipBackground
         case dock, apps
     }
 
@@ -665,10 +665,15 @@ struct WidgetConfiguration: Decodable, Identifiable, Sendable {
         case "controlCenter": content = .controlCenter
         case "stableBar": content = .stableBar
         case "menuBarItems":
+            let columns = try values.decodeIfPresent(Int.self, forKey: .columns)
+            if let columns, columns < 1 {
+                throw DecodingError.dataCorruptedError(forKey: .columns, in: values, debugDescription: "Menu bar items need at least 1 column.")
+            }
             content = .menuBarItems(openOnHover: try values.decodeIfPresent(Bool.self, forKey: .openOnHover) ?? true,
                                     rightClickInMenuBar: try values.decodeIfPresent(Bool.self, forKey: .rightClickInMenuBar) ?? false,
                                     shown: try values.decodeIfPresent([MenuBarItemsEntry].self, forKey: .shown) ?? [],
-                                    hidden: try values.decodeIfPresent([MenuBarItemsEntry].self, forKey: .hidden) ?? [])
+                                    hidden: try values.decodeIfPresent([MenuBarItemsEntry].self, forKey: .hidden) ?? [],
+                                    columns: columns)
         case "quickToggles":
             let tiles = try values.decodeIfPresent([QuickTile].self, forKey: .tiles) ?? QuickTile.standard
             if Set(tiles).count != tiles.count {
@@ -726,7 +731,7 @@ extension WidgetConfiguration {
     }
 
     var shownMenuBarItems: [MenuBarItemsEntry] {
-        guard case let .menuBarItems(_, _, shown, hidden) = content else { return [] }
+        guard case let .menuBarItems(_, _, shown, hidden, _) = content else { return [] }
         return shown.contains(.symbol) || hidden.contains(.symbol) ? shown : shown + [.symbol]
     }
 

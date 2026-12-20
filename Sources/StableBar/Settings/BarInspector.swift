@@ -581,9 +581,23 @@ struct BarInspector: View {
                     }
                 }
                 iconGroup(widget)
-            case let .menuBarItems(_, _, _, hidden):
+            case let .menuBarItems(_, _, _, hidden, columns):
                 SettingsGroup("Menu bar items") {
                     MenuBarItemsSettings(store: store, editor: editor, widget: widget, shown: widget.shownMenuBarItems, hidden: hidden)
+                }
+                SettingsGroup("Row") {
+                    let count = Binding(get: { Double(columns ?? 0) }, set: {
+                        let value = Int($0.rounded())
+                        editor.set(["columns": value < 1 ? .null : .number(Double(value))], for: widget.id)
+                    })
+                    NumberDraft(value: count) { count in
+                        SettingRow(title: "Items per line",
+                                   reset: columns == nil ? nil : { editor.set(["columns": .null], for: widget.id) },
+                                   scrub: Scrub(value: count, range: 0...100),
+                                   hint: "Wrap the row onto a new line after this many items. 0 keeps one line.") {
+                            NumberField(title: "Items per line", value: count, range: 0...100, unit: "")
+                        }
+                    }
                 }
             case let .quickToggles(tiles):
                 SettingsGroup("Tiles", reset: tiles == QuickTile.standard ? nil : { editor.set(["tiles": .null], for: widget.id) }) {
@@ -795,7 +809,7 @@ struct BarInspector: View {
                     }))
                     .toggleStyle(.switch).labelsHidden().controlSize(.small)
                 }
-            } else if case let .menuBarItems(openOnHover, _, _, _) = widget.content {
+            } else if case let .menuBarItems(openOnHover, _, _, _, _) = widget.content {
                 SettingRow(title: "Open on hover", hint: "When off, a click opens the list") {
                     Toggle("Open on hover", isOn: Binding(get: { openOnHover }, set: {
                         editor.set(["openOnHover": .bool($0)], for: widget.id)
@@ -803,7 +817,7 @@ struct BarInspector: View {
                     .toggleStyle(.switch).labelsHidden().controlSize(.small)
                 }
             }
-            if case let .menuBarItems(_, rightClickInMenuBar, _, _) = widget.content {
+            if case let .menuBarItems(_, rightClickInMenuBar, _, _, _) = widget.content {
                 SettingRow(title: "Right-click items as in the menu bar",
                            hint: "Experimental. Needs macOS 27 or later. When off, a right-click opens the item") {
                     Toggle("Right-click items as in the menu bar", isOn: Binding(get: { rightClickInMenuBar }, set: {

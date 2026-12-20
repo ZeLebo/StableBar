@@ -348,7 +348,7 @@ final class WidgetScripts {
     }
 
     func move(_ source: MenuBarItemSource, to placement: MenuBarItemPlacement, before index: Int?, in widget: WidgetConfiguration) {
-        guard let store, case let .menuBarItems(_, _, _, hidden) = widget.content else { return }
+        guard let store, case let .menuBarItems(_, _, _, hidden, _) = widget.content else { return }
         let properties = menuBarItemsProperties(shown: widget.shownMenuBarItems, hidden: hidden, moving: source, to: placement, before: index,
                                                 among: store.appMenu.menuBarItems)
         do {

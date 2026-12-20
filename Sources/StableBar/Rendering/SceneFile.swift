@@ -75,6 +75,8 @@ struct SceneFile: Decodable {
     var activeApp: String?
     /// The menu a popup scene shows in place of the widget's popup, as an app menu widget opens one.
     var menu: [MenuItem]?
+    /// Sample items in the macOS menu bar, for popup, settings and bar scenes.
+    var menuBarItems: [MenuBarItemSample]?
     /// The Sound details' mixer, as on a Mac where its apps play.
     var mixer: Mixer?
     /// The docked apps open and out, and a window dragged onto them.
@@ -140,7 +142,7 @@ struct SceneFile: Decodable {
     var height: Double?
 
     enum CodingKeys: String, CodingKey, CaseIterable {
-        case configuration, packages, packageOrigins, outputs, history, workspaces, windows, yabaiSpaces, yabaiWindows, yabaiApps, focusedWindow, dockBadges, workspacePreview, desktopShortcuts, activeApp, menu, mixer, dock, quickToggles, agents, palette, notes, dropZone, draw, widget, group, view, section, tab, package, uninstall,
+        case configuration, packages, packageOrigins, outputs, history, workspaces, windows, yabaiSpaces, yabaiWindows, yabaiApps, focusedWindow, dockBadges, workspacePreview, desktopShortcuts, activeApp, menu, menuBarItems, mixer, dock, quickToggles, agents, palette, notes, dropZone, draw, widget, group, view, section, tab, package, uninstall,
              themeLink, barLink, untickedWidgets, xray, starRequest, setup, applicationMove, windowsUnderBar, workspaceManagers, shareScreen, sharePreset, macOSMajorVersion, appearances,
              accessibilityDisplay, wallpaper, width, height
     }
@@ -440,6 +442,15 @@ struct SceneFile: Decodable {
         var submenu = false
     }
 
+    /// A sample item in the macOS menu bar, drawn with an SF Symbol so a scene depends on no installed app.
+    struct MenuBarItemSample: Equatable {
+        var title: String
+        var symbol: String
+        var app: String?
+        var bundleID: String?
+        var identifier: String?
+    }
+
     init(from decoder: Decoder) throws {
         try decoder.rejectUnknownKeys(CodingKeys.self, allowing: ["$schema"])
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -470,6 +481,7 @@ struct SceneFile: Decodable {
         focusedWindow = try values.decodeIfPresent(Int.self, forKey: .focusedWindow)
         activeApp = try values.decodeIfPresent(String.self, forKey: .activeApp)
         menu = try values.decodeIfPresent([MenuItem].self, forKey: .menu)
+        menuBarItems = try values.decodeIfPresent([MenuBarItemSample].self, forKey: .menuBarItems)
         mixer = try values.decodeIfPresent(Mixer.self, forKey: .mixer)
         dock = try values.decodeIfPresent(Dock.self, forKey: .dock)
         quickToggles = try values.decodeIfPresent(QuickToggles.self, forKey: .quickToggles)
@@ -592,6 +604,10 @@ struct SceneFile: Decodable {
         }
         if menu != nil, draw != .popup {
             throw DecodingError.dataCorruptedError(forKey: .menu, in: values, debugDescription: "A menu belongs to a popup scene.")
+        }
+        if menuBarItems != nil, ![.popup, .settings, .bar].contains(draw) {
+            throw DecodingError.dataCorruptedError(forKey: .menuBarItems, in: values,
+                                                   debugDescription: "menuBarItems belongs to a popup, settings or bar scene.")
         }
         if view != nil, draw != .popup {
             throw DecodingError.dataCorruptedError(forKey: .view, in: values, debugDescription: "A view belongs to a popup scene.")
@@ -977,5 +993,19 @@ extension SceneFile.MenuItem: Decodable {
         enabled = try values.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
         checked = try values.decodeIfPresent(Bool.self, forKey: .checked) ?? false
         submenu = try values.decodeIfPresent(Bool.self, forKey: .submenu) ?? false
+    }
+}
+
+extension SceneFile.MenuBarItemSample: Decodable {
+    enum CodingKeys: String, CodingKey, CaseIterable { case title, symbol, app, bundleID, identifier }
+
+    init(from decoder: Decoder) throws {
+        try decoder.rejectUnknownKeys(CodingKeys.self)
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        title = try values.decode(String.self, forKey: .title)
+        symbol = try values.decode(String.self, forKey: .symbol)
+        app = try values.decodeIfPresent(String.self, forKey: .app)
+        bundleID = try values.decodeIfPresent(String.self, forKey: .bundleID)
+        identifier = try values.decodeIfPresent(String.self, forKey: .identifier)
     }
 }

@@ -105,6 +105,16 @@ enum SceneRenderer {
         store.workspaceStore.dockBadges.labels = scene.dockBadges
         store.workspaceStore.refreshDesktopShortcuts()
         store.appWatcher.activeApp = SampleApp(bundleIdentifier: scene.activeApp ?? "com.apple.finder")
+        if let items = scene.menuBarItems {
+            store.appMenu.showSampleMenuBarItems(items.map { item in
+                let image = NSImage(systemSymbolName: item.symbol, accessibilityDescription: nil)
+                    ?? NSImage(systemSymbolName: "menubar.rectangle", accessibilityDescription: nil)!
+                image.isTemplate = true
+                return MenuBarItem(entry: AppMenuEntry(title: item.title, element: AXUIElementCreateSystemWide(), isEnabled: true,
+                                                       isChecked: false, hasSubmenu: false, icon: image),
+                                   bundleID: item.bundleID, appName: item.app ?? item.title, identifier: item.identifier)
+            })
+        }
         store.windowClearance.checkManagerGap = { configuration in
             let screen = CGRect(x: 0, y: 0, width: 1512, height: 982)
             return scene.windowsUnderBar.flatMap {
@@ -373,7 +383,14 @@ enum SceneRenderer {
             guard let widget = look.widgets.first(where: { $0.id == id }) else {
                 throw CommandFailure(message: "widget: The configuration has no widget \(id).")
             }
-            guard let popup = scene.menu.map({ AppMenu.popup($0.map(menuEntry)) }) ?? widgetPopup(widget, store: store) else {
+            var samplePopup: PopupConfiguration?
+            if scene.menu == nil, scene.menuBarItems != nil,
+               case let .menuBarItems(_, _, _, hidden, columns) = widget.content {
+                let leftOut = (widget.drawsMenuBarItems ? widget.shownMenuBarItems.references : []) + hidden.references
+                let filtered = store.appMenu.menuBarItems.filter { item in !leftOut.contains { $0.matches(item) } }
+                samplePopup = AppMenu.menuBarItemsPopup(filtered, columns: columns)
+            }
+            guard let popup = scene.menu.map({ AppMenu.popup($0.map(menuEntry)) }) ?? samplePopup ?? widgetPopup(widget, store: store) else {
                 throw CommandFailure(message: "widget: \(id) has no popup.")
             }
             let navigation = PopupNavigation()

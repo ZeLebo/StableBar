@@ -113,7 +113,7 @@ Add an entry when a pull request sets a rule, a policy or a choice not to do som
   built-in widget keeps only `id`, `type`, `role`, `position`, `icon`, `tooltip`, `style`,
   `format`, `text`, `layout`, `hoverLayout`, `overlay`, `popup`, `animation`, `workspace`,
   `group`, `autoGroup` (only as `false`), `priority`, `overflow`, `transition`, `expandOnHover`, `openOnHover`, `shown`,
-  `hidden`, `tiles`, `details`, `hideWhenIdle`, `timeZone`, `weekNumbers`, `background`,
+  `hidden`, `columns`, `tiles`, `details`, `hideWhenIdle`, `timeZone`, `weekNumbers`, `background`,
   `popupBackground` and `tooltipBackground`. Its popup loses `onOpen` and `onClose`, and its blocks lose every block
   that runs, opens or changes something (`onClick`, `onClickField`, `open`, `openField`,
   `quitField`, `openMenuBarItem`, `selectInputSourceField`, `selectOutputDeviceField`,

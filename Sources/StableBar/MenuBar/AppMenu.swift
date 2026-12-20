@@ -44,6 +44,7 @@ final class AppMenu: NSObject {
     @ObservationIgnored private var revealedPresses = 0
     @ObservationIgnored private var pressedItem: AXUIElement?
     private(set) var menuBarItems: [MenuBarItem] = []
+    @ObservationIgnored private var usesSampleMenuBarItems = false
     @ObservationIgnored let mirror: MenuBarItemMirror
     @ObservationIgnored var hidesMenuBar = false {
         didSet { if hidesMenuBar != oldValue { menuBar.setHidden(hidesMenuBar) } }
@@ -263,7 +264,13 @@ final class AppMenu: NSObject {
         Self.popup(entries(of: element))
     }
 
+    func showSampleMenuBarItems(_ items: [MenuBarItem]) {
+        usesSampleMenuBarItems = true
+        menuBarItems = items
+    }
+
     func readMenuBarItems(requestingAccess: Bool) async -> Bool {
+        if usesSampleMenuBarItems { return true }
         guard checkAccess() else {
             if requestingAccess { requestAccessibility() }
             return false
@@ -289,11 +296,16 @@ final class AppMenu: NSObject {
     }
 
     /// The row of menu bar items, or nil without Accessibility access, which it asks for if `requestingAccess`.
-    func menuBarItemsPopup(leavingOut references: [MenuBarItemReference], requestingAccess: Bool = true) async -> PopupConfiguration? {
+    func menuBarItemsPopup(leavingOut references: [MenuBarItemReference], columns: Int? = nil, requestingAccess: Bool = true) async -> PopupConfiguration? {
         guard await readMenuBarItems(requestingAccess: requestingAccess) else { return nil }
         let items = menuBarItems.filter { item in !references.contains { $0.matches(item) } }
-        return PopupConfiguration(style: WidgetStyle(paddingHorizontal: 5, paddingVertical: 5, spacing: 0, width: Double(items.count * 28 + 10)),
-                                  layout: PopupBlock(content: .menuBarItems(items)))
+        return Self.menuBarItemsPopup(items, columns: columns)
+    }
+
+    static func menuBarItemsPopup(_ items: [MenuBarItem], columns: Int? = nil) -> PopupConfiguration {
+        PopupConfiguration(style: WidgetStyle(paddingHorizontal: MenuBarItemsRow.padding, paddingVertical: MenuBarItemsRow.padding,
+                                              spacing: 0, width: MenuBarItemsRow.popupWidth(itemCount: items.count, columns: columns)),
+                           layout: PopupBlock(content: .menuBarItems(items, columns: columns)))
     }
 
     func press(_ entry: AppMenuEntry) {

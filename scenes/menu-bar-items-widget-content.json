@@ -1,0 +1,32 @@
+{
+  "$schema": "../scene.schema.json",
+  "configuration": {
+    "widgets": [
+      { "id": "apple", "type": "appleMenu", "position": "left" },
+      {
+        "id": "items", "type": "menuBarItems", "position": "right",
+        "shown": ["symbol", { "app": "com.apple.controlcenter", "item": "com.apple.menuextra.wifi" }],
+        "hidden": [{ "app": "com.example.sync", "item": "sync" }],
+        "columns": 6
+      },
+      { "id": "clock", "type": "clock", "position": "right" }
+    ]
+  },
+  "menuBarItems": [
+    { "title": "Wi-Fi", "symbol": "wifi", "app": "Control Center", "bundleID": "com.apple.controlcenter", "identifier": "com.apple.menuextra.wifi" },
+    { "title": "Sound", "symbol": "speaker.wave.2.fill", "app": "Control Center", "bundleID": "com.apple.controlcenter", "identifier": "com.apple.menuextra.sound" },
+    { "title": "Display", "symbol": "sun.max.fill", "app": "Control Center", "bundleID": "com.apple.controlcenter", "identifier": "com.apple.menuextra.display" },
+    { "title": "Focus", "symbol": "moon.fill", "app": "Control Center", "bundleID": "com.apple.controlcenter", "identifier": "com.apple.menuextra.focusmode" },
+    { "title": "Input Sources", "symbol": "keyboard", "app": "TextInputMenuAgent", "bundleID": "com.apple.TextInputMenuAgent", "identifier": "com.apple.menuextra.textinput" },
+    { "title": "Spotlight", "symbol": "magnifyingglass", "app": "Spotlight", "bundleID": "com.apple.Spotlight" },
+    { "title": "Screen Mirroring", "symbol": "airplayvideo", "app": "Control Center", "bundleID": "com.apple.controlcenter", "identifier": "com.apple.menuextra.airplay" },
+    { "title": "Timer", "symbol": "timer", "app": "Clock", "bundleID": "com.apple.clock", "identifier": "com.apple.menuextra.timer" },
+    { "title": "Notifications", "symbol": "bell.fill", "app": "Notifications", "bundleID": "com.example.notifications" },
+    { "title": "Sync", "symbol": "cloud.fill", "app": "Sync", "bundleID": "com.example.sync", "identifier": "sync" }
+  ],
+  "appearances": ["dark"],
+  "draw": "settings",
+  "widget": "items",
+  "tab": "content",
+  "height": 900
+}

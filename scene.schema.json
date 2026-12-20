@@ -386,6 +386,22 @@
         }
       }
     },
+    "menuBarItems": {
+      "description": "Sample items in the macOS menu bar for popup, settings or bar scenes, drawn with SF Symbols so a scene depends on no installed app.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "symbol"],
+        "properties": {
+          "title": { "description": "The item's title.", "type": "string" },
+          "symbol": { "description": "An SF Symbol drawn in place of the item's icon.", "type": "string" },
+          "app": { "description": "The owning app's name. Defaults to title.", "type": "string" },
+          "bundleID": { "description": "The owning app's bundle identifier.", "type": "string" },
+          "identifier": { "description": "The item's Accessibility identifier.", "type": "string" }
+        }
+      }
+    },
     "draw": {
       "description": "What to draw. `update` draws the update popup for a sample offer, with the request for a star on GitHub. `setup` draws a step of setup's tour, 1512 by 982 points by default, with the bar above it as the configuration has it: setup's choices show in the tour, not on the bar, since previewing them would start the commands of the widgets they add. `accessibilityGuide` draws the panel that asks people to drag StableBar into the Accessibility list in System Settings. `share` draws Share My Bar for a 1512 by 982 point screen with the setup tour's wallpaper, at Bar only, `shareLink` the same with What it shares open, `sharePost` the same with the Share card open, and `shareDock` the dock it shows while a post is open, over the wallpaper, 560 by 140 points by default. `barLinkReview` draws the Store's review of the packages that barLink's ticked widgets need, as Use this bar opens it. `palette` draws the command palette searching everything for `palette`'s query, with its commands and the answer it works out from the query. `notes` draws the floating notes window showing the first of `notes`, in the palette's look. `dropZone` draws the drop zone's targets under the bar as a drag from another app shows them, `shelf` the shelf with `dropZone`'s items, and `shelfTab` the tab it rests on at the bar's edge, each over the wallpaper.",
       "enum": ["bar", "editBar", "popup", "settings", "uninstall", "update", "setup", "accessibilityGuide", "share", "shareLink", "sharePost", "shareDock", "barLinkReview", "palette", "notes", "dropZone", "shelf", "shelfTab"]

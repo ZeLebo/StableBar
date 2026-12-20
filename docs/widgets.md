@@ -8,7 +8,7 @@
 | `appleMenu` | Apple logo; click to open the Apple menu or System Settings, or lock the Mac | `click`: `menu` (default), `systemSettings` or `lockScreen`; `icon`: an SF Symbol in place of the logo |
 | `controlCenter` | Control Center icon; click to open macOS Control Center | — |
 | `stableBar` | StableBar's menu bar icon; click to open Settings | — |
-| `menuBarItems` | Grid symbol; rest the pointer on it or click it to list the items in the macOS menu bar, with their apps' icons, and open one | `openOnHover`: list them when the pointer rests on it (default `true`); `false` lists them only on click. `rightClickInMenuBar`: experimental, right-click items as in the macOS menu bar (default `false`) |
+| `menuBarItems` | Grid symbol; rest the pointer on it or click it to list the items in the macOS menu bar, with their apps' icons, and open one | `openOnHover`: list them when the pointer rests on it (default `true`); `false` lists them only on click. `columns`: wrap the row onto a new line after this many items (default: one line). `rightClickInMenuBar`: experimental, right-click items as in the macOS menu bar (default `false`) |
 | `quickToggles` | A panel of switches and tools like Control Center's: Wi-Fi, Bluetooth, Keep Awake, brightness, Dark Mode and more; see [Quick toggles](#quick-toggles) | `tiles`: the tiles it shows, in order |
 | `clock` | Local date/time, updated each minute, or each second when the format shows seconds | `format`: DateFormatter format. A layout can show its date and time apart, with the `date` and `time` fields. `timeZone`: a time zone identifier, such as `Europe/Zurich`. `weekNumbers`: number the weeks in its details popup (default `false`) |
 | `text` | Static text and optional icon | `text` |
@@ -347,6 +347,8 @@ A `controlCenter` widget opens macOS Control Center, and closes it on the next c
 
 To list the items only on click, set `"openOnHover": false` or turn off **Open on hover** in the widget's **Settings → Widgets → Behavior** inspector. Then click the widget to open the row and click it again to close it.
 
+To wrap the row onto several lines, set `"columns"` to a positive integer, or set **Items per line** under **Row** in the widget's **Settings → Widgets → Content** inspector. Items wrap after that many, in menu bar order, with each line lined up from the leading edge instead of fixed cells. Omit `columns` (or set it to `null`, or `0` in Settings) to keep one line.
+
 Clicking an icon whose app has an ordinary menu opens that menu below it, in your theme's popup style. While a menu is open, move the pointer to another icon to switch to its menu. Items that draw their own panel, such as Control Center, Battery or Clock, open their panel as macOS does. So do items whose menu has rows StableBar can't draw, such as CodexBar's provider buttons and usage cards: they open the app's own menu. To open them, StableBar briefly brings out the hidden menu bar and keeps it invisible until the item closes. Both widgets need Accessibility access; resting the pointer on Menu bar items doesn't ask for it, a click does. StableBar's own menu bar icon isn't listed.
 
 ### Items on the bar
@@ -370,6 +372,7 @@ In JSON, `shown` lists the items on the bar, in order, and `hidden` the items le
 ```json
 {
   "id": "menu-bar-items", "type": "menuBarItems", "position": "right",
+  "columns": 6,
   "shown": ["symbol", { "app": "Granola", "display": "live" }, { "app": "com.apple.controlcenter", "item": "com.apple.menuextra.wifi", "icon": "wifi" }],
   "hidden": [{ "app": "com.docker.docker" }]
 }

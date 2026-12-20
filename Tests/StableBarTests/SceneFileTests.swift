@@ -293,6 +293,12 @@ func sceneRejectsASetupItCannotDraw(json: String) {
     }
     #expect(Set(agentProperties.keys) == Set(SceneFile.Agent.CodingKeys.allCases.map(\.stringValue)))
     #expect(choices(agentProperties["agent"]) == Set(AgentKind.allCases.map(\.rawValue)))
+    guard case let .object(menuBarItems)? = properties["menuBarItems"],
+          case let .object(menuBarItem)? = menuBarItems["items"],
+          case let .object(menuBarItemProperties)? = menuBarItem["properties"] else {
+        Issue.record("scene.schema.json describes no menuBarItems properties"); return
+    }
+    #expect(Set(menuBarItemProperties.keys) == Set(SceneFile.MenuBarItemSample.CodingKeys.allCases.map(\.stringValue)))
 }
 
 @Test @MainActor func everySceneInTheRepositoryLoads() throws {
@@ -397,4 +403,25 @@ func sceneRejectsEmptyOrRepeatedAppearances(appearances: String) throws {
     #expect(attached.draw == .bar && attached.dropZone?.approach != nil)
     let detached = try SceneFile.read(repository.appending(path: "scenes/drop-zone-bulge-detached.json"))
     #expect(detached.draw == .bar && detached.dropZone?.approach != nil)
+}
+
+@Test func sceneDecodesSampleMenuBarItemsForPopupSettingsAndBar() throws {
+    let itemsJSON = #"""
+    [
+      { "title": "Wi-Fi", "symbol": "wifi", "app": "Control Center", "bundleID": "com.apple.controlcenter", "identifier": "com.apple.menuextra.wifi" },
+      { "title": "Sound", "symbol": "speaker.wave.2.fill" }
+    ]
+    """#
+    for draw in [#""draw": "popup", "widget": "items""#, #""draw": "settings", "widget": "items", "tab": "content""#, #""draw": "bar""#] {
+        let decoded = try scene(#"{"configuration": {}, \#(draw), "menuBarItems": \#(itemsJSON)}"#)
+        #expect(decoded.menuBarItems == [
+            SceneFile.MenuBarItemSample(title: "Wi-Fi", symbol: "wifi", app: "Control Center",
+                                        bundleID: "com.apple.controlcenter", identifier: "com.apple.menuextra.wifi"),
+            SceneFile.MenuBarItemSample(title: "Sound", symbol: "speaker.wave.2.fill", app: nil, bundleID: nil, identifier: nil),
+        ])
+    }
+    let error = #expect(throws: (any Error).self) {
+        try scene(#"{"configuration": {}, "draw": "setup", "menuBarItems": [{"title": "Wi-Fi", "symbol": "wifi"}]}"#)
+    }
+    #expect(errorMessage(try #require(error)).contains("menuBarItems"))
 }
