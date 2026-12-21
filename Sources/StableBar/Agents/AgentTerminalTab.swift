@@ -132,11 +132,15 @@ enum AgentTerminalTab {
             _ = try? await runCommand(rex, arguments: ["--autostart=false", "window", "focus", "-s", location.sessionID, windowID])
         }
         _ = try? await runCommand(rex, arguments: ["--autostart=false", "focus", "-s", location.sessionID, blockID])
-        if let clients = try? await runCommand(rex, arguments: ["--autostart=false", "client", "ls", "--json"]),
-           let clientID = rexAppClient(in: clients, pid: app.pid) {
-            var args = ["--autostart=false", "-C", clientID, "do", "session.select", "session_id=\(location.sessionID)"]
-            if let windowID = location.windowID { args.append("window_id=\(windowID)") }
-            _ = try? await runCommand(rex, arguments: args)
+        if let clients = try? await runCommand(rex, arguments: ["--autostart=false", "client", "ls", "--json"]) {
+            let pid = await MainActor.run {
+                NSRunningApplication.runningApplications(withBundleIdentifier: app.bundleID).first?.processIdentifier ?? app.pid
+            }
+            if let clientID = rexAppClient(in: clients, pid: pid) {
+                var args = ["--autostart=false", "-C", clientID, "do", "session.select", "session_id=\(location.sessionID)"]
+                if let windowID = location.windowID { args.append("window_id=\(windowID)") }
+                _ = try? await runCommand(rex, arguments: args)
+            }
         }
     }
 
