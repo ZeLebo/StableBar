@@ -3,7 +3,7 @@ import Foundation
 /// The coding agents StableBar connects to through their hooks: where each reads its hooks, which events StableBar hooks
 /// into, and how each one's JSON reads.
 enum AgentKind: String, Codable, Sendable, CaseIterable {
-    case claude, codex, opencode, gemini, droid, cursor, copilot, windsurf
+    case claude, codex, opencode, gemini, antigravity, droid, cursor, copilot, windsurf
 
     var name: String {
         switch self {
@@ -11,6 +11,7 @@ enum AgentKind: String, Codable, Sendable, CaseIterable {
         case .codex: "Codex"
         case .opencode: "OpenCode"
         case .gemini: "Gemini CLI"
+        case .antigravity: "Antigravity"
         case .droid: "Factory Droid"
         case .cursor: "Cursor"
         case .copilot: "GitHub Copilot"
@@ -23,7 +24,7 @@ enum AgentKind: String, Codable, Sendable, CaseIterable {
     var asksOnTheBar: Bool {
         switch self {
         case .claude, .codex, .opencode: true
-        case .gemini, .droid, .cursor, .copilot, .windsurf: false
+        case .gemini, .antigravity, .droid, .cursor, .copilot, .windsurf: false
         }
     }
 
@@ -33,6 +34,8 @@ enum AgentKind: String, Codable, Sendable, CaseIterable {
         case grouped
         /// Each event holds the hooks themselves, in a file with this `version`, if any.
         case flat(version: Int?)
+        /// Named hook blocks at top level, as Antigravity's `hooks.json` uses, with tool events wrapped in `matcher` + `hooks`.
+        case named(key: String, matchers: [String: String])
         /// A file of StableBar's own: a hooks file with this `version`, which a folder of them holds.
         case ownFile(version: Int)
         /// An OpenCode plugin of StableBar's own.
@@ -42,6 +45,7 @@ enum AgentKind: String, Codable, Sendable, CaseIterable {
     var layout: Layout {
         switch self {
         case .claude, .codex, .gemini, .droid: .grouped
+        case .antigravity: .named(key: "stablebar", matchers: ["PreToolUse": "ask_question", "PostToolUse": "*"])
         case .cursor: .flat(version: 1)
         case .windsurf: .flat(version: nil)
         case .copilot: .ownFile(version: 1)
@@ -61,6 +65,7 @@ enum AgentKind: String, Codable, Sendable, CaseIterable {
         case .codex: return [home.appending(path: ".codex/hooks.json")]
         case .opencode: return [home.appending(path: ".config/opencode/plugins/stablebar.js")]
         case .gemini: return [home.appending(path: ".gemini/settings.json")]
+        case .antigravity: return [home.appending(path: ".gemini/config/hooks.json")]
         case .droid: return [home.appending(path: ".factory/settings.json")]
         case .cursor: return [home.appending(path: ".cursor/hooks.json")]
         case .copilot: return [home.appending(path: ".copilot/hooks/stablebar.json")]
@@ -75,6 +80,7 @@ enum AgentKind: String, Codable, Sendable, CaseIterable {
         case .codex: home.appending(path: ".codex")
         case .opencode: home.appending(path: ".config/opencode")
         case .gemini: home.appending(path: ".gemini")
+        case .antigravity: home.appending(path: ".gemini/antigravity-cli")
         case .droid: home.appending(path: ".factory")
         case .cursor: home.appending(path: ".cursor")
         case .copilot: home.appending(path: ".copilot")
@@ -91,6 +97,7 @@ enum AgentKind: String, Codable, Sendable, CaseIterable {
         // The plugin reports OpenCode's own events in Claude Code's names.
         case .opencode: []
         case .gemini: ["SessionStart", "BeforeAgent", "AfterTool", "Notification", "AfterAgent", "SessionEnd"]
+        case .antigravity: ["SessionStart", "PreInvocation", "PreToolUse", "PostToolUse", "Stop"]
         case .droid: ["SessionStart", "UserPromptSubmit", "PostToolUse", "Notification", "Stop", "SessionEnd"]
         // subagentStart isn't here: Cursor reads it as a permission hook, which blocks the subagent when it prints nothing.
         case .cursor: ["sessionStart", "beforeSubmitPrompt", "postToolUse", "afterShellExecution", "afterMCPExecution", "afterFileEdit", "stop",
@@ -123,6 +130,27 @@ enum AgentKind: String, Codable, Sendable, CaseIterable {
             case "Notification" where text("notification_type") == "ToolPermission": .needsInput
             case "AfterAgent": .stop(reply: nil)
             case "SessionEnd": .sessionEnd
+            default: nil
+            }
+        case .antigravity:
+            session = text("conversationId")
+            if cwd == nil, case let .array(paths)? = fields["workspacePaths"], case let .string(first)? = paths.first {
+                cwd = first
+            }
+            let invocationNum: Double = if case let .number(value)? = fields["invocationNum"] { value } else { 0 }
+            kind = switch text("hookEventName") {
+            case "SessionStart": .sessionStart
+            case "PreInvocation" where invocationNum == 0: .prompt(text("lastUserInput") ?? "")
+            case "PreToolUse" where Self.antigravityCall(fields)?.name == "ask_question": .needsInput
+            case "PostToolUse": Self.antigravityCall(fields).map { .toolFinished($0) }
+            case "Stop":
+                if let error = text("error"), !error.isEmpty {
+                    .failure(error)
+                } else if text("terminationReason") == "ERROR" {
+                    .failure("Antigravity stopped with an error.")
+                } else {
+                    .stop(reply: nil)
+                }
             default: nil
             }
         case .cursor:
@@ -191,5 +219,10 @@ enum AgentKind: String, Codable, Sendable, CaseIterable {
     private static func call(_ fields: [String: ConfigurationValue]) -> AgentToolCall? {
         guard case let .string(name)? = fields["tool_name"] else { return nil }
         return AgentToolCall(name: name, input: fields["tool_input"] ?? .null)
+    }
+
+    private static func antigravityCall(_ fields: [String: ConfigurationValue]) -> AgentToolCall? {
+        guard case let .object(call)? = fields["toolCall"], case let .string(name)? = call["name"] else { return nil }
+        return AgentToolCall(name: name, input: call["args"] ?? .null)
     }
 }

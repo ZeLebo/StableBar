@@ -116,7 +116,7 @@ enum UninstallStep: Hashable {
         case let .agentHooks(installer):
             switch installer.agent.layout {
             case .plugin, .ownFile: "Delete \(abbreviated(installer.file))."
-            case .grouped, .flat: "Remove the hooks that run StableBar from \(abbreviated(installer.file))."
+            case .grouped, .flat, .named: "Remove the hooks that run StableBar from \(abbreviated(installer.file))."
             }
         case let .configuration(url): "Move \(abbreviated(url)) to the Trash in Finder."
         case .permissions: "Remove StableBar in System Settings → Privacy & Security → \(MacOSVersion().accessibilityName), Screen Recording, Calendars and Automation."

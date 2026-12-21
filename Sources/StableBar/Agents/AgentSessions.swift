@@ -181,6 +181,7 @@ final class AgentSessions {
             }
             send(.prompted, to: event.session)
             noteWindow(of: event.session)
+            refreshAntigravityTitle(for: event.session)
         case let .permissionRequest(call, alwaysAllow):
             let approval = AgentApproval(id: UUID(), call: call, rules: alwaysAllow.flatMap(Self.rules), asked: .now)
             send(.asked(approval), to: event.session)
@@ -196,6 +197,7 @@ final class AgentSessions {
             } else {
                 send(.stopped, to: event.session)
                 if event.session.hasPrefix("codex:") { Task { await findT3Thread(ofCodex: event.session) } }
+                refreshAntigravityTitle(for: event.session)
             }
         case let .failure(message): send(.failed(message), to: event.session)
         case .subagentStart: send(.subagentStarted, to: event.session)
@@ -317,7 +319,44 @@ final class AgentSessions {
             Task { _ = await fetchThread(of: event.session, thread: thread) }
         } else if event.session.hasPrefix("codex:") {
             Task { await findT3Thread(ofCodex: event.session) }
+        } else if event.session.hasPrefix("antigravity:") {
+            refreshAntigravityTitle(for: event.session)
         }
+    }
+
+    /// Names an Antigravity session after its conversation title from `agy conversations list`.
+    private func refreshAntigravityTitle(for id: String) {
+        guard id.hasPrefix("antigravity:"),
+              let session = sessions.first(where: { $0.id == id }), session.thread == nil else { return }
+        let conversationID = String(id.dropFirst("antigravity:".count))
+        Task { [weak self] in
+            let title = await Self.fetchAntigravityTitle(for: conversationID)
+            guard let self, let title else { return }
+            self.update(id) { session in
+                guard session.thread == nil else { return }
+                session.title = title
+            }
+        }
+    }
+
+    private static func fetchAntigravityTitle(for conversationID: String) async -> String? {
+        let localAgy = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".local/bin/agy").path
+        let agy = FileManager.default.isExecutableFile(atPath: localAgy)
+            ? localAgy
+            : executableFile(named: "agy", path: shellEnvironment.withLock { $0["PATH"] ?? "" })?.path
+        guard let agy, let data = try? await runCommand(agy, arguments: ["conversations", "list"]) else { return nil }
+        return antigravityTitle(for: conversationID, in: String(decoding: data, as: UTF8.self))
+    }
+
+    /// The title column for `conversationID` in `agy conversations list`.
+    nonisolated static func antigravityTitle(for conversationID: String, in listing: String) -> String? {
+        for line in listing.split(separator: "\n") where line.hasPrefix(conversationID) {
+            let columns = line.trimmingCharacters(in: .whitespaces).split(separator: /\s{2,}/, maxSplits: 4)
+            guard columns.count >= 5 else { return nil }
+            let title = String(columns[4]).trimmingCharacters(in: .whitespaces)
+            return title.isEmpty || title == "-" ? nil : title
+        }
+        return nil
     }
 
     /// Finds the T3 Code thread a Codex session runs in, then names the session after it. T3 Code runs one Codex for all

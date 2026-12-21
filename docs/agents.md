@@ -1,6 +1,6 @@
 # Coding agents
 
-The **Agents** widget shows each session of your coding agents, wherever it runs: what it's doing, and when it needs you. It follows Claude Code, Codex, OpenCode, Cursor, Gemini CLI, GitHub Copilot's CLI, Factory Droid and Windsurf, and any other program through [`StableBar agent`](#any-other-program). Approve or deny a tool Claude Code, Codex or OpenCode wants to run from the bar, without going back to its terminal.
+The **Agents** widget shows each session of your coding agents, wherever it runs: what it's doing, and when it needs you. It follows Claude Code, Codex, OpenCode, Cursor, Gemini CLI, Antigravity, GitHub Copilot's CLI, Factory Droid and Windsurf, and any other program through [`StableBar agent`](#any-other-program). Approve or deny a tool Claude Code, Codex or OpenCode wants to run from the bar, without going back to its terminal.
 
 ## Connect an agent
 
@@ -13,6 +13,7 @@ Open **Settings → Labs → Coding agents**. It lists each agent it finds on th
 | OpenCode | A plugin, `~/.config/opencode/plugins/stablebar.js`, which OpenCode loads when it next starts. It works with OpenCode 1. | Yes |
 | Cursor | Hooks in `~/.cursor/hooks.json`, for the editor's agent and `cursor-agent`. | No |
 | Gemini CLI | Hooks in `~/.gemini/settings.json`. | No |
+| Antigravity | Hooks under `"stablebar"` in `~/.gemini/config/hooks.json`, for `agy`. | No |
 | GitHub Copilot | A hooks file, `~/.copilot/hooks/stablebar.json`, for the Copilot CLI. | No |
 | Factory Droid | Hooks in `~/.factory/settings.json`. | No |
 | Windsurf | Hooks in `~/.codeium/windsurf/hooks.json`, for Cascade. | No |
@@ -25,7 +26,7 @@ A file the agent shares with its other settings keeps them, with its keys in alp
 { "id": "agents", "type": "agents", "position": "right" }
 ```
 
-Each hook runs `StableBar hook AGENT`, where `AGENT` is `claude`, `codex`, `opencode`, `cursor`, `gemini`, `copilot`, `droid` or `windsurf`, for the session's start and end, each prompt, each permission request, each tool that ran, its notifications, its subagents, and its stop or failure, as far as the agent has hooks for them. To add them by hand, give each of those events a command hook that runs the app's binary, such as for Claude Code:
+Each hook runs `StableBar hook AGENT`, where `AGENT` is `claude`, `codex`, `opencode`, `cursor`, `gemini`, `antigravity`, `copilot`, `droid` or `windsurf`, for the session's start and end, each prompt, each permission request, each tool that ran, its notifications, its subagents, and its stop or failure, as far as the agent has hooks for them. To add them by hand, give each of those events a command hook that runs the app's binary, such as for Claude Code:
 
 ```json
 { "hooks": { "PermissionRequest": [{ "hooks": [{ "type": "command", "timeout": 7200,

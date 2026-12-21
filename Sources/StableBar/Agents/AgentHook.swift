@@ -8,6 +8,8 @@ enum AgentHook {
     static let pollInterval = 0.25
 
     @MainActor static func run(_ agent: AgentKind, url: URL) {
+        // Antigravity parses hook stdout strictly as protojson.
+        defer { if agent == .antigravity { print("{}") } }
         let input = FileHandle.standardInput.readDataToEndOfFile()
         guard let payload = try? JSONDecoder().decode(ConfigurationValue.self, from: input) else { return }
         // Cursor sends a prompt only once its beforeSubmitPrompt hook lets it go on.

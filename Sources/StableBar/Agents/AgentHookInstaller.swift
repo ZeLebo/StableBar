@@ -19,6 +19,14 @@ struct AgentHookInstaller: Hashable {
     func isInstalled(in data: Data?) -> Bool {
         guard let data else { return false }
         if case .plugin = agent.layout { return data == Data(AgentOpenCodePlugin.source(command: command).utf8) }
+        if case let .named(key, _) = agent.layout {
+            guard let block = (try? Self.object(data))?[key] as? [String: Any] else { return false }
+            return agent.events.allSatisfy { event in
+                (block[event] as? [[String: Any]])?.contains { entry in
+                    entry["command"] as? String == command || (entry["hooks"] as? [[String: Any]])?.contains { $0["command"] as? String == command } == true
+                } == true
+            }
+        }
         guard let hooks = (try? Self.object(data))?["hooks"] as? [String: Any] else { return false }
         return agent.events.allSatisfy { event in
             (hooks[event] as? [[String: Any]])?.contains { entry in
@@ -31,6 +39,10 @@ struct AgentHookInstaller: Hashable {
     func holdsStableBarHooks(in data: Data) -> Bool {
         switch agent.layout {
         case .plugin, .ownFile: return true
+        case let .named(key, _):
+            let block = (try? Self.object(data))?[key] as? [String: Any] ?? [:]
+            let items = block.values.compactMap { $0 as? [[String: Any]] }.joined()
+            return items.flatMap { [$0] + ($0["hooks"] as? [[String: Any]] ?? []) }.contains { isOurs($0["command"] as? String) }
         case .grouped, .flat:
             let hooks = (try? Self.object(data))?["hooks"] as? [String: Any] ?? [:]
             let items = hooks.values.compactMap { $0 as? [[String: Any]] }.joined()
@@ -46,6 +58,19 @@ struct AgentHookInstaller: Hashable {
             return Data(AgentOpenCodePlugin.source(command: command).utf8)
         case let .ownFile(version):
             return try Self.data(["version": version, "hooks": Dictionary(uniqueKeysWithValues: agent.events.map { ($0, [hook]) })])
+        case let .named(key, matchers):
+            var root = try Self.object(data)
+            var block = removingOurs(from: root[key] as? [String: Any] ?? [:])
+            for event in agent.events {
+                let entry: [String: Any] = if let matcher = matchers[event] {
+                    ["matcher": matcher, "hooks": [hook]]
+                } else {
+                    hook
+                }
+                block[event] = (block[event] as? [[String: Any]] ?? []) + [entry]
+            }
+            root[key] = block
+            return try Self.data(root)
         case .grouped, .flat:
             var root = try Self.object(data)
             var hooks = removingOurs(from: root["hooks"] as? [String: Any] ?? [:])
@@ -65,6 +90,11 @@ struct AgentHookInstaller: Hashable {
     func removing(from data: Data) throws -> Data? {
         switch agent.layout {
         case .plugin, .ownFile: return nil
+        case let .named(key, _):
+            var root = try Self.object(data)
+            let block = removingOurs(from: root[key] as? [String: Any] ?? [:])
+            root[key] = block.isEmpty ? nil : block
+            return try Self.data(root)
         case .grouped, .flat:
             var root = try Self.object(data)
             let hooks = removingOurs(from: root["hooks"] as? [String: Any] ?? [:])
@@ -78,7 +108,7 @@ struct AgentHookInstaller: Hashable {
     func write(_ data: Data?, replacing current: Data?) throws {
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         switch agent.layout {
-        case .grouped, .flat:
+        case .grouped, .flat, .named:
             if let current {
                 try current.write(to: file.deletingLastPathComponent().appending(path: file.lastPathComponent + ".stablebar-backup"), options: .atomic)
             }

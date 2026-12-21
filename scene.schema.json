@@ -216,7 +216,7 @@
         "required": ["project"],
         "additionalProperties": false,
         "properties": {
-          "agent": {"enum": ["claude", "codex", "opencode", "gemini", "droid", "cursor", "copilot", "windsurf"]},
+          "agent": {"enum": ["claude", "codex", "opencode", "gemini", "antigravity", "droid", "cursor", "copilot", "windsurf"]},
           "project": {"type": "string"},
           "branch": {"type": "string"},
           "task": {"type": "string", "description": "The first line of the prompt it works on."},

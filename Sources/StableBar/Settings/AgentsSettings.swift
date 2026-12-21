@@ -225,7 +225,7 @@ private struct AgentConnectSheet: View {
     private var note: String {
         var notes: [String] = []
         switch installer.agent.layout {
-        case .grouped, .flat:
+        case .grouped, .flat, .named:
             notes.append("The file keeps its other settings, with its keys in alphabetical order.")
             if current != nil { notes.append("Its current contents are saved beside it, in \(installer.file.lastPathComponent).stablebar-backup.") }
         case .ownFile, .plugin:
