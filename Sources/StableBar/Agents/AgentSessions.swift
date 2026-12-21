@@ -344,7 +344,7 @@ final class AgentSessions {
         let agy = FileManager.default.isExecutableFile(atPath: localAgy)
             ? localAgy
             : executableFile(named: "agy", path: shellEnvironment.withLock { $0["PATH"] ?? "" })?.path
-        guard let agy, let data = try? await runCommand(agy, arguments: ["conversations", "list"]) else { return nil }
+        guard let agy, let data = try? await runCommand(agy, arguments: ["conversations", "list", "--limit", "0"]) else { return nil }
         return antigravityTitle(for: conversationID, in: String(decoding: data, as: UTF8.self))
     }
 
