@@ -13,7 +13,7 @@ Open **Settings → Labs → Coding agents**. It lists each agent it finds on th
 | OpenCode | A plugin, `~/.config/opencode/plugins/stablebar.js`, which OpenCode loads when it next starts. It works with OpenCode 1. | Yes |
 | Cursor | Hooks in `~/.cursor/hooks.json`, for the editor's agent and `cursor-agent`. | No |
 | Gemini CLI | Hooks in `~/.gemini/settings.json`. | No |
-| Antigravity | Hooks under `"stablebar"` in `~/.gemini/config/hooks.json`, for `agy`. | No |
+| Antigravity | Hooks under `"stablebar"` in `~/.gemini/config/hooks.json`, for `agy` 1.5.30 or later. | No |
 | GitHub Copilot | A hooks file, `~/.copilot/hooks/stablebar.json`, for the Copilot CLI. | No |
 | Factory Droid | Hooks in `~/.factory/settings.json`. | No |
 | Windsurf | Hooks in `~/.codeium/windsurf/hooks.json`, for Cascade. | No |
