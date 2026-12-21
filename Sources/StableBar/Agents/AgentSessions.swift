@@ -319,8 +319,6 @@ final class AgentSessions {
             Task { _ = await fetchThread(of: event.session, thread: thread) }
         } else if event.session.hasPrefix("codex:") {
             Task { await findT3Thread(ofCodex: event.session) }
-        } else if event.session.hasPrefix("antigravity:") {
-            refreshAntigravityTitle(for: event.session)
         }
     }
 
