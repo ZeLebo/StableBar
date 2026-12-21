@@ -22,6 +22,9 @@ struct AgentSession: Identifiable, Equatable {
     var host: AgentHost?
     /// The terminal the agent runs in, such as /dev/ttys003, to find its tab.
     var tty: String?
+    /// The Rex pane ID (`REX_BLOCK`) and binary folder (`REX_BIN_DIR`) when the agent runs in Rex.
+    var rexBlock: String?
+    var rexBinDir: String?
     /// Opens its thread in the app it runs in, as T3 Code links to its threads.
     var link: URL?
     /// The T3 Code thread it runs in.
@@ -181,6 +184,7 @@ final class AgentSessions {
             }
             send(.prompted, to: event.session)
             noteWindow(of: event.session)
+            refreshRexTitle(for: event.session)
         case let .permissionRequest(call, alwaysAllow):
             let approval = AgentApproval(id: UUID(), call: call, rules: alwaysAllow.flatMap(Self.rules), asked: .now)
             send(.asked(approval), to: event.session)
@@ -196,6 +200,7 @@ final class AgentSessions {
             } else {
                 send(.stopped, to: event.session)
                 if event.session.hasPrefix("codex:") { Task { await findT3Thread(ofCodex: event.session) } }
+                refreshRexTitle(for: event.session)
             }
         case let .failure(message): send(.failed(message), to: event.session)
         case .subagentStart: send(.subagentStarted, to: event.session)
@@ -243,7 +248,11 @@ final class AgentSessions {
     func jump(to session: AgentSession) {
         store?.popup.close()
         if let link = session.link { NSWorkspace.shared.open(link) }
-        if let tty = session.tty { Task { await AgentTerminalTab.select(tty, host: session.host) } }
+        if let rexBlock = session.rexBlock {
+            Task { await AgentTerminalTab.selectRexBlock(rexBlock, binDir: session.rexBinDir) }
+        } else if let tty = session.tty {
+            Task { await AgentTerminalTab.select(tty, host: session.host) }
+        }
         guard let host = session.host else { return }
         let pid = host.pid
         let activate: @MainActor @Sendable () -> Void = { _ = NSRunningApplication(processIdentifier: pid)?.activate() }
@@ -298,6 +307,8 @@ final class AgentSessions {
                 $0.cwd = event.cwd
                 $0.project = project
                 $0.branch = request.branch
+                if let rexBlock = request.rexBlock, !rexBlock.isEmpty { $0.rexBlock = rexBlock }
+                if let rexBinDir = request.rexBinDir, !rexBinDir.isEmpty { $0.rexBinDir = rexBinDir }
             }
             return
         }
@@ -307,8 +318,14 @@ final class AgentSessions {
         session.thread = request.t3Thread
         session.awaitsThread = request.t3Thread != nil
         session.delegated = request.delegated ?? false
+        if let rexBlock = request.rexBlock, !rexBlock.isEmpty { session.rexBlock = rexBlock }
+        if let rexBinDir = request.rexBinDir, !rexBinDir.isEmpty { session.rexBinDir = rexBinDir }
         if let app = Self.app(among: processes) {
             session.host = AgentHost(pid: app.processIdentifier, bundleID: app.bundleIdentifier!, name: app.localizedName ?? app.bundleIdentifier!)
+        } else if session.rexBlock != nil,
+                  let rex = NSRunningApplication.runningApplications(withBundleIdentifier: "com.superlogical.rex").first {
+            // Rex terminal panes descend from the headless Rex Server daemon under launchd, not Rex.app.
+            session.host = AgentHost(pid: rex.processIdentifier, bundleID: "com.superlogical.rex", name: rex.localizedName ?? "Rex")
         }
         session.tty = agent.flatMap { KernelProcess(pid: $0.pid)?.tty }
         sessions.append(session)
@@ -317,6 +334,22 @@ final class AgentSessions {
             Task { _ = await fetchThread(of: event.session, thread: thread) }
         } else if event.session.hasPrefix("codex:") {
             Task { await findT3Thread(ofCodex: event.session) }
+        }
+        refreshRexTitle(for: event.session)
+    }
+
+    /// Names a session running in Rex after its custom Rex tab label so multiple sessions in the same folder stay distinct.
+    private func refreshRexTitle(for id: String) {
+        guard let session = sessions.first(where: { $0.id == id }), session.thread == nil,
+              let rexBlock = session.rexBlock else { return }
+        let rexBinDir = session.rexBinDir
+        Task { [weak self] in
+            let title = await AgentTerminalTab.rexWindowLabel(for: rexBlock, binDir: rexBinDir)
+            guard let self else { return }
+            self.update(id) { session in
+                guard session.thread == nil else { return }
+                session.title = title
+            }
         }
     }
 

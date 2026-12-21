@@ -138,9 +138,10 @@ enum AgentHook {
     @MainActor private static func send(_ event: AgentHookEvent, agent: String, delegated: Bool, delegatedThread: String?,
                                         url: URL) -> AgentDecision? {
         let (project, branch) = repository(at: event.cwd)
+        let env = ProcessInfo.processInfo.environment
         let request = AgentHookRequest(agent: agent, event: event, hook: getpid(), parent: getppid(), project: project, branch: branch,
-                                       t3Thread: ProcessInfo.processInfo.environment["T3CODE_THREAD_ID"], delegated: delegated,
-                                       delegatedThread: delegatedThread)
+                                       t3Thread: env["T3CODE_THREAD_ID"], delegated: delegated,
+                                       delegatedThread: delegatedThread, rexBlock: env["REX_BLOCK"], rexBinDir: env["REX_BIN_DIR"])
         guard case let .object(reply)? = try? RuntimeControl.send(RuntimeRequest(action: .agent, agentEvent: request), url: url),
               case let .string(approval)? = reply["approval"] else { return nil }
         while true {

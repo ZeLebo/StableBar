@@ -21,6 +21,10 @@ struct AgentHookRequest: Codable, Sendable {
     /// The T3 Code thread a tool the agent ran delegated work to, from the `childThreadId` T3 Code's `delegate_task`
     /// answers with.
     var delegatedThread: String?
+    /// The Rex terminal pane the agent runs in, from Rex's `REX_BLOCK`.
+    var rexBlock: String?
+    /// The folder holding the `rex` binary, from Rex's `REX_BIN_DIR`.
+    var rexBinDir: String?
 }
 
 /// A tool an agent runs, by the name and input the agent gave it.

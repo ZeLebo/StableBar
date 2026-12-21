@@ -515,6 +515,30 @@ private let app = "/Applications/StableBar.app/Contents/MacOS/StableBar"
     #expect(AgentTerminalTab.weztermPane(on: "/dev/ttys004", in: panes) == 3)
 }
 
+@Test func rexBlockLocationClientAndTabLabelReadFromCLIJSON() {
+    let inspected = Data(#"{"session_id":"session:s1","block":{"block_id":"block:b1","window_id":"window:w1"}}"#.utf8)
+    let location = AgentTerminalTab.rexBlockLocation(from: inspected)
+    #expect(location?.sessionID == "session:s1")
+    #expect(location?.windowID == "window:w1")
+
+    let clients = Data(#"""
+        {"clients":[
+          {"client_id":"client:cli","connection_state":"connected","info":{"kind":"cli"}},
+          {"client_id":"client:app","connection_state":"connected","info":{"kind":"app"}}
+        ]}
+        """#.utf8)
+    #expect(AgentTerminalTab.rexAppClient(in: clients) == "client:app")
+
+    let windows = Data(#"""
+        {"windows":[
+          {"label":"MARMIX","layers":[{"blocks":[{"block_id":"block:b1"}]}]},
+          {"label":"Window 7ce27fdd","layers":[{"blocks":[{"block_id":"block:b2"}]}]}
+        ]}
+        """#.utf8)
+    #expect(AgentTerminalTab.rexWindowLabel(for: "block:b1", in: windows) == "MARMIX")
+    #expect(AgentTerminalTab.rexWindowLabel(for: "block:b2", in: windows) == nil)
+}
+
 @Test func theWindowAnAgentWasPromptedInIsItsAppsFocusedOne() {
     func window(_ id: Int, _ bundleID: String, focused: Bool = false) -> WorkspaceWindow {
         WorkspaceWindow(id: id, title: "", app: WorkspaceApp(workspace: "", name: "", bundleID: bundleID), isFocused: focused)
