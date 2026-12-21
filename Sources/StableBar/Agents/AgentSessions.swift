@@ -344,11 +344,15 @@ final class AgentSessions {
               let rexBlock = session.rexBlock else { return }
         let rexBinDir = session.rexBinDir
         Task { [weak self] in
-            let title = await AgentTerminalTab.rexWindowLabel(for: rexBlock, binDir: rexBinDir)
-            guard let self else { return }
+            // Keep the previous title on a transient lookup failure; only an explicit `.unnamed` clears it.
+            guard let result = await AgentTerminalTab.rexWindowLabel(for: rexBlock, binDir: rexBinDir),
+                  let self else { return }
             self.update(id) { session in
                 guard session.thread == nil else { return }
-                session.title = title
+                session.title = switch result {
+                case let .named(label): label
+                case .unnamed: nil
+                }
             }
         }
     }

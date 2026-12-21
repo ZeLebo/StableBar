@@ -535,8 +535,10 @@ private let app = "/Applications/StableBar.app/Contents/MacOS/StableBar"
           {"label":"Window 7ce27fdd","layers":[{"blocks":[{"block_id":"block:b2"}]}]}
         ]}
         """#.utf8)
-    #expect(AgentTerminalTab.rexWindowLabel(for: "block:b1", in: windows) == "MARMIX")
-    #expect(AgentTerminalTab.rexWindowLabel(for: "block:b2", in: windows) == nil)
+    #expect(AgentTerminalTab.rexWindowLabel(for: "block:b1", in: windows) == .named("MARMIX"))
+    #expect(AgentTerminalTab.rexWindowLabel(for: "block:b2", in: windows) == .unnamed)
+    #expect(AgentTerminalTab.rexWindowLabel(for: "block:missing", in: windows) == nil)
+    #expect(AgentTerminalTab.rexWindowLabel(for: "block:b1", in: Data("invalid".utf8)) == nil)
 }
 
 @Test func theWindowAnAgentWasPromptedInIsItsAppsFocusedOne() {

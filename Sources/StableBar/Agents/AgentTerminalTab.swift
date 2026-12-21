@@ -144,8 +144,15 @@ enum AgentTerminalTab {
         }
     }
 
-    /// Fetches the user-assigned label of the Rex window holding `blockID`, or nil if unnamed.
-    static func rexWindowLabel(for blockID: String, binDir: String?) async -> String? {
+    /// Outcome of looking up a Rex window's label, separating a missing/failed lookup (`nil`) from an unnamed window.
+    enum RexWindowLabel: Equatable, Sendable {
+        case named(String)
+        case unnamed
+    }
+
+    /// Fetches the user-assigned label of the Rex window holding `blockID`, `.unnamed` for an auto-generated name, or
+    /// `nil` when the lookup fails.
+    static func rexWindowLabel(for blockID: String, binDir: String?) async -> RexWindowLabel? {
         guard let rex = rexExecutable(binDir: binDir),
               let listing = try? await runCommand(rex, arguments: ["window", "ls", "-s", blockID, "--json"]) else { return nil }
         return rexWindowLabel(for: blockID, in: listing)
@@ -177,8 +184,9 @@ enum AgentTerminalTab {
         return reply.clients.first { $0.info?.kind == "app" && $0.connection_state == "connected" }?.client_id
     }
 
-    /// The custom label of the Rex window containing `blockID` in `rex window ls --json`, ignoring auto-generated names.
-    static func rexWindowLabel(for blockID: String, in data: Data) -> String? {
+    /// The custom label of the Rex window containing `blockID` in `rex window ls --json`, `.unnamed` for auto-generated
+    /// or empty names, or `nil` when `blockID` isn't found or the JSON doesn't decode.
+    static func rexWindowLabel(for blockID: String, in data: Data) -> RexWindowLabel? {
         struct Reply: Decodable {
             struct Window: Decodable {
                 struct Layer: Decodable {
@@ -197,8 +205,8 @@ enum AgentTerminalTab {
             }
             guard hasBlock else { continue }
             let label = (window.label ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            if !label.isEmpty, !isDefaultRexWindowLabel(label) { return label }
-            return nil
+            if !label.isEmpty, !isDefaultRexWindowLabel(label) { return .named(label) }
+            return .unnamed
         }
         return nil
     }
