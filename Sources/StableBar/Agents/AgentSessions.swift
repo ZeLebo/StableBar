@@ -7,7 +7,7 @@ struct AgentSession: Identifiable, Equatable {
     /// The agent's name, such as Claude Code.
     let agent: String
     var project: String
-    /// The title of the T3 Code thread it runs in, which it goes by in place of its project.
+    /// The title of the T3 Code thread it runs in, or of its Antigravity conversation, which it goes by in place of its project.
     var title: String?
     var branch: String?
     var cwd: String
@@ -327,7 +327,7 @@ final class AgentSessions {
     /// Names an Antigravity session after its conversation title from `agy conversations list`.
     private func refreshAntigravityTitle(for id: String) {
         guard id.hasPrefix("antigravity:"),
-              let session = sessions.first(where: { $0.id == id }), session.thread == nil else { return }
+              let session = sessions.first(where: { $0.id == id }), session.thread == nil, session.title == nil else { return }
         let conversationID = String(id.dropFirst("antigravity:".count))
         Task { [weak self] in
             let title = await Self.fetchAntigravityTitle(for: conversationID)
@@ -340,11 +340,8 @@ final class AgentSessions {
     }
 
     private static func fetchAntigravityTitle(for conversationID: String) async -> String? {
-        let localAgy = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".local/bin/agy").path
-        let agy = FileManager.default.isExecutableFile(atPath: localAgy)
-            ? localAgy
-            : executableFile(named: "agy", path: shellEnvironment.withLock { $0["PATH"] ?? "" })?.path
-        guard let agy, let data = try? await runCommand(agy, arguments: ["conversations", "list", "--limit", "0"]) else { return nil }
+        guard let agy = executableFile(named: "agy", path: shellEnvironment.withLock { $0["PATH"] ?? "" })?.path,
+              let data = try? await runCommand(agy, arguments: ["conversations", "list", "--limit", "0"]) else { return nil }
         return antigravityTitle(for: conversationID, in: String(decoding: data, as: UTF8.self))
     }
 
