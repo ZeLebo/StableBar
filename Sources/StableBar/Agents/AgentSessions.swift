@@ -184,7 +184,6 @@ final class AgentSessions {
             }
             send(.prompted, to: event.session)
             noteWindow(of: event.session)
-            refreshRexTitle(for: event.session)
         case let .permissionRequest(call, alwaysAllow):
             let approval = AgentApproval(id: UUID(), call: call, rules: alwaysAllow.flatMap(Self.rules), asked: .now)
             send(.asked(approval), to: event.session)
@@ -200,7 +199,6 @@ final class AgentSessions {
             } else {
                 send(.stopped, to: event.session)
                 if event.session.hasPrefix("codex:") { Task { await findT3Thread(ofCodex: event.session) } }
-                refreshRexTitle(for: event.session)
             }
         case let .failure(message): send(.failed(message), to: event.session)
         case .subagentStart: send(.subagentStarted, to: event.session)
@@ -248,10 +246,8 @@ final class AgentSessions {
     func jump(to session: AgentSession) {
         store?.popup.close()
         if let link = session.link { NSWorkspace.shared.open(link) }
-        if let rexBlock = session.rexBlock {
-            Task { await AgentTerminalTab.selectRexBlock(rexBlock, binDir: session.rexBinDir) }
-        } else if let tty = session.tty {
-            Task { await AgentTerminalTab.select(tty, host: session.host) }
+        if session.tty != nil || session.rexBlock != nil {
+            Task { await AgentTerminalTab.select(session.tty, host: session.host, rexBlock: session.rexBlock, rexBinDir: session.rexBinDir) }
         }
         guard let host = session.host else { return }
         let pid = host.pid
@@ -322,10 +318,6 @@ final class AgentSessions {
         if let rexBinDir = request.rexBinDir, !rexBinDir.isEmpty { session.rexBinDir = rexBinDir }
         if let app = Self.app(among: processes) {
             session.host = AgentHost(pid: app.processIdentifier, bundleID: app.bundleIdentifier!, name: app.localizedName ?? app.bundleIdentifier!)
-        } else if session.rexBlock != nil,
-                  let rex = NSRunningApplication.runningApplications(withBundleIdentifier: "com.superlogical.rex").first {
-            // Rex terminal panes descend from the headless Rex Server daemon under launchd, not Rex.app.
-            session.host = AgentHost(pid: rex.processIdentifier, bundleID: "com.superlogical.rex", name: rex.localizedName ?? "Rex")
         }
         session.tty = agent.flatMap { KernelProcess(pid: $0.pid)?.tty }
         sessions.append(session)
@@ -334,26 +326,6 @@ final class AgentSessions {
             Task { _ = await fetchThread(of: event.session, thread: thread) }
         } else if event.session.hasPrefix("codex:") {
             Task { await findT3Thread(ofCodex: event.session) }
-        }
-        refreshRexTitle(for: event.session)
-    }
-
-    /// Names a session running in Rex after its custom Rex tab label so multiple sessions in the same folder stay distinct.
-    private func refreshRexTitle(for id: String) {
-        guard let session = sessions.first(where: { $0.id == id }), session.thread == nil,
-              let rexBlock = session.rexBlock else { return }
-        let rexBinDir = session.rexBinDir
-        Task { [weak self] in
-            // Keep the previous title on a transient lookup failure; only an explicit `.unnamed` clears it.
-            guard let result = await AgentTerminalTab.rexWindowLabel(for: rexBlock, binDir: rexBinDir),
-                  let self else { return }
-            self.update(id) { session in
-                guard session.thread == nil else { return }
-                session.title = switch result {
-                case let .named(label): label
-                case .unnamed: nil
-                }
-            }
         }
     }
 
@@ -580,10 +552,35 @@ final class AgentSessions {
         return chain
     }
 
-    /// The regular app among `processes`, nearest first, such as the terminal an agent runs in.
+    /// The regular app among `processes`, nearest first, such as the terminal an agent runs in. Falls back to Rex.app
+    /// when a pane descends from the headless Rex Server daemon (`com.superlogical.rex.server`).
     static func app(among processes: [(pid: pid_t, name: String)]) -> NSRunningApplication? {
-        processes.lazy.compactMap { NSRunningApplication(processIdentifier: $0.pid) }
-            .first { $0.activationPolicy == .regular && $0.bundleIdentifier != nil }
+        if let app = processes.lazy.compactMap({ NSRunningApplication(processIdentifier: $0.pid) })
+            .first(where: { $0.activationPolicy == .regular && $0.bundleIdentifier != nil }) {
+            return app
+        }
+        if processes.contains(where: { $0.name == "rex" && enclosingBundleID(of: $0.pid) == "com.superlogical.rex.server" }) {
+            return NSRunningApplication.runningApplications(withBundleIdentifier: "com.superlogical.rex").first
+        }
+        return nil
+    }
+
+    /// Bundle identifier of the `.app` bundle containing `pid`'s executable, for background daemons `NSRunningApplication`
+    /// doesn't list.
+    private static func enclosingBundleID(of pid: pid_t) -> String? {
+        var buffer = [UInt8](repeating: 0, count: Int(MAXPATHLEN))
+        let length = proc_pidpath(pid, &buffer, UInt32(buffer.count))
+        guard length > 0 else { return nil }
+        return bundleID(forExecutablePath: String(decoding: buffer.prefix(Int(length)), as: UTF8.self))
+    }
+
+    nonisolated static func bundleID(forExecutablePath path: String) -> String? {
+        var url = URL(filePath: path)
+        while url.path != "/" {
+            if url.pathExtension == "app" { return Bundle(url: url)?.bundleIdentifier }
+            url = url.deletingLastPathComponent()
+        }
+        return nil
     }
 
     private func watchAgent(_ pid: pid_t, session: String) {
